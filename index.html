@@ -415,128 +415,431 @@
   </div>
 
   <script>
-    // --- SAFE STORAGE WRAPPER (Prevents crashes in Safari Private Mode or WebViews) ---
-    const memStore = {};
-    const safeStore = {
-      getItem: function(key) {
-        try {
-          return localStorage.getItem(key);
-        } catch (e) {
-          return memStore[key] || null;
+    // --- SAFE IN-MEMORY / LOCALSTORAGE CACHE ---
+    var memoryStore = {};
+    function getStoredItem(key) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          var val = window.localStorage.getItem(key);
+          if (val !== null) return val;
         }
-      },
-      setItem: function(key, val) {
-        try {
-          localStorage.setItem(key, val);
-        } catch (e) {
-          memStore[key] = val;
-        }
-      },
-      removeItem: function(key) {
-        try {
-          localStorage.removeItem(key);
-        } catch (e) {
-          delete memStore[key];
-        }
-      },
-      getAllKeys: function() {
-        try {
-          return Object.keys(localStorage);
-        } catch (e) {
-          return Object.keys(memStore);
-        }
-      }
-    };
+      } catch (e) {}
+      return memoryStore[key] || null;
+    }
 
-    // --- AUTOMATIC WEEKLY RESET LOGIC ---
+    function setStoredItem(key, val) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(key, val);
+        }
+      } catch (e) {}
+      memoryStore[key] = val;
+    }
+
+    function removeStoredItem(key) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.removeItem(key);
+        }
+      } catch (e) {}
+      delete memoryStore[key];
+    }
+
+    function clearDoneKeys() {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          Object.keys(window.localStorage).forEach(function(k) {
+            if (k.indexOf('lift_done_') === 0) {
+              window.localStorage.removeItem(k);
+            }
+          });
+        }
+      } catch (e) {}
+      Object.keys(memoryStore).forEach(function(k) {
+        if (k.indexOf('lift_done_') === 0) {
+          delete memoryStore[k];
+        }
+      });
+    }
+
+    // --- ISO WEEK CALCULATION ---
     function getCurrentISOWeek() {
-      const now = new Date();
-      const target = new Date(now.valueOf());
-      const dayNr = (now.getDay() + 6) % 7; // Monday = 0
+      var now = new Date();
+      var target = new Date(now.valueOf());
+      var dayNr = (now.getDay() + 6) % 7;
       target.setDate(target.getDate() - dayNr + 3);
-      const firstThursday = target.valueOf();
+      var firstThursday = target.valueOf();
       target.setMonth(0, 1);
       if (target.getDay() !== 4) {
         target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
       }
-      const weekNumber = 1 + Math.ceil((firstThursday - target) / 604800000);
-      return `${now.getFullYear()}-W${weekNumber}`;
+      var weekNumber = 1 + Math.ceil((firstThursday - target) / 604800000);
+      return now.getFullYear() + '-W' + weekNumber;
     }
 
     function checkWeeklyReset() {
       try {
-        const currentWeek = getCurrentISOWeek();
-        const storedWeek = safeStore.getItem('app_saved_week');
-        const weekEl = document.getElementById('week-display');
-        if (weekEl) weekEl.innerText = `Active: ${currentWeek}`;
-
+        var currentWeek = getCurrentISOWeek();
+        var storedWeek = getStoredItem('app_saved_week');
+        var weekEl = document.getElementById('week-display');
+        if (weekEl) {
+          weekEl.innerText = 'Active: ' + currentWeek;
+        }
         if (storedWeek !== currentWeek) {
-          safeStore.getAllKeys().forEach(k => {
-            if (k.startsWith('lift_done_')) {
-              safeStore.removeItem(k);
-            }
-          });
-          safeStore.setItem('app_saved_week', currentWeek);
+          clearDoneKeys();
+          setStoredItem('app_saved_week', currentWeek);
         }
       } catch (err) {
-        console.warn("Reset error:", err);
+        console.error('Reset error:', err);
       }
     }
 
     function manualReset() {
       if (confirm("Clear all completed checkmarks for the current week?")) {
-        safeStore.getAllKeys().forEach(k => {
-          if (k.startsWith('lift_done_')) {
-            safeStore.removeItem(k);
-          }
-        });
+        clearDoneKeys();
         renderSchedule();
       }
     }
 
-    // --- WORKOUT DATA SCHEMA (STRICTLY MON, TUE, THU) ---
-    const schedule = {
+    // --- WORKOUT DATA SCHEMA ---
+    var schedule = {
       Mon: {
         title: "Calisthenics Push & 4-Round Core Circuit",
         duration: "20 min (Evening Home)",
         desc: "Post-match active recovery: 4 rounds of mechanical push-ups, full core rotation, and adductor armor.",
         exercises: [
-          { 
-            name: "1. Push-Up Mechanical Drop Sets", 
-            load: "Bodyweight", 
-            reps: "4 rounds x 10–12", 
-            rest: 45, 
-            cues: "Diamond -> Feet-Elevated -> Standard -> Hands-Elevated. 2s lowering tempo, crisp lockout.", 
-            video: "https://www.youtube.com/watch?v=FU_5LPjtjus" 
+          {
+            name: "1. Push-Up Mechanical Drop Sets",
+            load: "Bodyweight",
+            reps: "4 rounds x 10–12",
+            rest: 45,
+            cues: "Diamond -> Feet-Elevated -> Standard -> Hands-Elevated. 2s lowering tempo, crisp lockout.",
+            video: "https://www.youtube.com/watch?v=FU_5LPjtjus"
           },
-          { 
-            name: "2. Anti-Extension: Deadbugs", 
-            load: "Bodyweight", 
-            reps: "4 sets x 12 reps", 
-            rest: 30, 
-            cues: "Lower back pressed flat to the floor. Alternate controlled arm/leg extensions.", 
-            video: "https://www.youtube.com/watch?v=g_BYB0R-4Ws" 
+          {
+            name: "2. Anti-Extension: Deadbugs",
+            load: "Bodyweight",
+            reps: "4 sets x 12 reps",
+            rest: 30,
+            cues: "Lower back pressed flat to the floor. Alternate controlled arm/leg extensions.",
+            video: "https://www.youtube.com/watch?v=g_BYB0R-4Ws"
           },
-          { 
-            name: "3. Dynamic Core Progression (4 Rounds)", 
-            load: "Bodyweight", 
-            reps: "10–15 reps/round", 
-            rest: 30, 
-            cues: "R1: Double Leg Raises (12) | R2: Toe Touches (15) | R3: Crunches (15) | R4: Knees-to-Chest (12).", 
-            video: "" 
+          {
+            name: "3. Dynamic Core Progression (4 Rounds)",
+            load: "Bodyweight",
+            reps: "10–15 reps/round",
+            rest: 30,
+            cues: "R1: Double Leg Raises (12) | R2: Toe Touches (15) | R3: Crunches (15) | R4: Knees-to-Chest (12).",
+            video: ""
           },
-          { 
-            name: "4. Rotational Obliques (4 Rounds)", 
-            load: "Bodyweight", 
-            reps: "12 reps / side", 
-            rest: 30, 
-            cues: "R1 & R3: Russian Twists (12/side) | R2 & R4: Heel Touches (12/side). Pitch rotation & cutting stability.", 
-            video: "" 
+          {
+            name: "4. Rotational Obliques (4 Rounds)",
+            load: "Bodyweight",
+            reps: "12 reps / side",
+            rest: 30,
+            cues: "R1 & R3: Russian Twists (12/side) | R2 & R4: Heel Touches (12/side). Pitch rotation & cutting stability.",
+            video: ""
           },
-          { 
-            name: "5. Adductor Armor: Copenhagen Plank", 
-            load: "Bodyweight", 
-            reps: "2 sets x 20–25s / side", 
-            rest: 30, 
-            cues: "Top leg elevated on chair/bench. Pelvis locked in line. Groin strain armor.", 
-            video: "
+          {
+            name: "5. Adductor Armor: Copenhagen Plank",
+            load: "Bodyweight",
+            reps: "2 sets x 20–25s / side",
+            rest: 30,
+            cues: "Top leg elevated on chair/bench. Pelvis locked in line. Groin strain armor.",
+            video: "https://www.youtube.com/watch?v=5cTh21BfXzI"
+          }
+        ]
+      },
+      Tue: {
+        title: "DB Strength + Pull-ups + Sprint Intervals",
+        duration: "28 min (07:35–08:03 AM Gym)",
+        desc: "Morning gym session: Antagonist supersets capped strictly at 28 mins to catch your commute.",
+        exercises: [
+          {
+            name: "A1. DB Flat / Incline Bench Press",
+            load: "14–18 kg / DB",
+            reps: "2–3 sets x 8–10",
+            rest: 60,
+            cues: "Elbows tucked 45°, explosive press, smooth 2s descent. Superset with pull-ups.",
+            video: "https://www.youtube.com/watch?v=n7CAWJoGuVE"
+          },
+          {
+            name: "A2. Pull-ups (Vertical Pull)",
+            load: "Bodyweight",
+            reps: "2 sets x 6–8",
+            rest: 60,
+            cues: "Full dead hang to chin over bar. Scapular retraction, balanced posture.",
+            video: "https://www.youtube.com/watch?v=VuX7uI9XLNU"
+          },
+          {
+            name: "B1. DB Romanian Deadlift (RDL)",
+            load: "14–18 kg / DB",
+            reps: "3 sets x 6–8",
+            rest: 45,
+            cues: "Hips back, soft knees, deep hamstring stretch below knees. Zero quad loading, snap glutes.",
+            video: "https://www.youtube.com/watch?v=IJdUtnxAmNo"
+          },
+          {
+            name: "B2. Copenhagen Plank",
+            load: "Bodyweight",
+            reps: "2 sets x 20–30s / side",
+            rest: 30,
+            cues: "Top leg on bench; maintain rigid straight line from ankle to neck.",
+            video: "https://www.youtube.com/watch?v=5cTh21BfXzI"
+          },
+          {
+            name: "C. Treadmill Sprint Intervals (5 Rounds)",
+            load: "Deck 0% | 15–17 km/h",
+            reps: "5 x (15s sprint / 75s walk)",
+            rest: 75,
+            cues: "2m warm-up walk -> 5 rounds: 15s max clean turnover, 75s walk recovery -> 1m cool-down. Done at 08:03!",
+            video: ""
+          }
+        ]
+      },
+      Thu: {
+        title: "Posterior Resilience & Non-Impact Cardio",
+        duration: "28 min (07:35–08:03 AM Gym)",
+        desc: "Hamstring eccentrics, rear delts, and steady fat oxidation (NO sprints).",
+        exercises: [
+          {
+            name: "Warmup: Concept2 Rower",
+            load: "Damper 4–5",
+            reps: "5 min (Zone 2)",
+            rest: 30,
+            cues: "Steady 22–24 spm cadence, 100–110W. Concentric blood flow, zero joint pounding.",
+            video: ""
+          },
+          {
+            name: "A1. Nordic Hamstring Lowers / Slider Curls",
+            load: "Bodyweight",
+            reps: "3 sets x 4–6 slow reps",
+            rest: 60,
+            cues: "3s slow eccentric descent. The single most important hamstring tear prevention drill.",
+            video: "https://www.youtube.com/watch?v=IJdUtnxAmNo"
+          },
+          {
+            name: "A2. DB Rear Delt Flys",
+            load: "4–6 kg / DB",
+            reps: "2 sets x 12–15",
+            rest: 45,
+            cues: "Light dumbbells, chest forward, lead with elbows. Directly counters desk posture slouch.",
+            video: "https://www.youtube.com/shorts/9WpNWAM782Y"
+          },
+          {
+            name: "B1. Single-Leg Glute Bridges",
+            load: "Bodyweight",
+            reps: "2 sets x 10–12 / leg",
+            rest: 30,
+            cues: "Drive through heel, 1s isometric squeeze at peak extension.",
+            video: ""
+          },
+          {
+            name: "B2. Pull-ups (Secondary Volume)",
+            load: "Bodyweight",
+            reps: "2 sets x sub-max",
+            rest: 45,
+            cues: "Crisp reps with 1-2 in reserve. Locks in weekly vertical pulling floor.",
+            video: "https://www.youtube.com/watch?v=VuX7uI9XLNU"
+          },
+          {
+            name: "Cardio Finisher: Incline Treadmill Walk",
+            load: "Incline 5% | 5.0 km/h",
+            reps: "10 min continuous",
+            rest: 0,
+            cues: "Zone 2 aerobic fat oxidation. Zero impact shock on knees or Achilles.",
+            video: ""
+          }
+        ]
+      }
+    };
+
+    var activeDay = 'Mon';
+
+    function selectDay(dayKey) {
+      activeDay = dayKey;
+      var pills = document.querySelectorAll('.day-pill');
+      for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.remove('active');
+      }
+      var activeTab = document.getElementById('tab-' + dayKey);
+      if (activeTab) activeTab.classList.add('active');
+      renderSchedule();
+    }
+
+    function renderSchedule() {
+      var dayData = schedule[activeDay];
+      var container = document.getElementById('session-container');
+      if (!dayData || !container) return;
+
+      var out = [];
+      out.push('<div class="card">');
+      out.push('  <div class="card-header">');
+      out.push('    <div class="card-title">' + dayData.title + '</div>');
+      out.push('    <span class="card-tag">' + dayData.duration + '</span>');
+      out.push('  </div>');
+      out.push('  <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 12px;">' + dayData.desc + '</p>');
+
+      for (var i = 0; i < dayData.exercises.length; i++) {
+        var ex = dayData.exercises[i];
+        var eid = 'lift_done_' + activeDay + '_' + i;
+        var isDone = getStoredItem(eid) === 'true';
+
+        out.push('  <div class="exercise-item ' + (isDone ? 'done' : '') + '">');
+        out.push('    <div class="ex-top">');
+        out.push('      <span class="ex-name">' + ex.name + '</span>');
+        out.push('      <span class="ex-reps">' + ex.reps + '</span>');
+        out.push('    </div>');
+        out.push('    <div class="ex-meta">');
+        out.push('      <span class="meta-tag">Load: <strong>' + ex.load + '</strong></span>');
+        if (ex.rest > 0) {
+          out.push('      <span class="meta-tag">Rest: <strong>' + ex.rest + 's</strong></span>');
+        }
+        out.push('    </div>');
+        out.push('    <div class="ex-cues">' + ex.cues + '</div>');
+        out.push('    <div class="ex-actions">');
+        if (ex.video) {
+          out.push('      <a href="' + ex.video + '" target="_blank" class="btn-video">▶ Form Demo</a>');
+        } else {
+          out.push('      <span></span>');
+        }
+        out.push('      <div style="display:flex; gap:6px;">');
+        if (ex.rest > 0) {
+          out.push('        <button class="btn-trigger-rest" onclick="triggerPresetRest(' + ex.rest + ')">⏱ Rest ' + ex.rest + 's</button>');
+        }
+        out.push('        <button class="btn-check ' + (isDone ? 'active' : '') + '" onclick="toggleCheck(\'' + eid + '\')">');
+        out.push(           isDone ? '✓ Done' : '○ Mark Done');
+        out.push('        </button>');
+        out.push('      </div>');
+        out.push('    </div>');
+        out.push('  </div>');
+      }
+
+      out.push('</div>');
+      container.innerHTML = out.join('');
+    }
+
+    function toggleCheck(id) {
+      var state = getStoredItem(id) === 'true';
+      setStoredItem(id, (!state).toString());
+      renderSchedule();
+    }
+
+    // --- HIGH-VISIBILITY TIMER ENGINE ---
+    var timerTotal = 45;
+    var timerLeft = 45;
+    var timerRef = null;
+
+    function setTimerSec(sec) {
+      clearInterval(timerRef);
+      timerRef = null;
+      timerTotal = sec;
+      timerLeft = sec;
+      updateDisplay();
+
+      var presets = document.querySelectorAll('.btn-preset');
+      for (var i = 0; i < presets.length; i++) {
+        presets[i].classList.remove('active');
+      }
+      var activeBtn = document.getElementById('p-' + sec);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      var dock = document.getElementById('timer-dock');
+      dock.classList.remove('running', 'finished');
+
+      var btn = document.getElementById('btn-toggle-timer');
+      btn.innerText = 'START';
+      btn.classList.remove('running');
+      document.getElementById('timer-status').innerText = 'Ready';
+    }
+
+    function triggerPresetRest(sec) {
+      setTimerSec(sec);
+      toggleTimer();
+    }
+
+    function updateDisplay() {
+      var m = Math.floor(timerLeft / 60).toString();
+      if (m.length < 2) m = '0' + m;
+      var s = (timerLeft % 60).toString();
+      if (s.length < 2) s = '0' + s;
+      document.getElementById('timer-display').innerText = m + ':' + s;
+
+      var pct = (timerLeft / timerTotal) * 100;
+      document.getElementById('timer-bar').style.width = pct + '%';
+    }
+
+    function triggerBeep() {
+      try {
+        var AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          var ctx = new AudioContext();
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        }
+      } catch (e) {}
+    }
+
+    function toggleTimer() {
+      var btn = document.getElementById('btn-toggle-timer');
+      var dock = document.getElementById('timer-dock');
+      var status = document.getElementById('timer-status');
+
+      if (timerRef) {
+        clearInterval(timerRef);
+        timerRef = null;
+        btn.innerText = 'RESUME';
+        btn.classList.remove('running');
+        dock.classList.remove('running');
+        status.innerText = 'Paused';
+      } else {
+        dock.classList.remove('finished');
+        dock.classList.add('running');
+        btn.innerText = 'PAUSE';
+        btn.classList.add('running');
+        status.innerText = 'Resting...';
+
+        timerRef = setInterval(function() {
+          if (timerLeft > 0) {
+            timerLeft--;
+            updateDisplay();
+          } else {
+            clearInterval(timerRef);
+            timerRef = null;
+            triggerBeep();
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 300]);
+
+            btn.innerText = 'START';
+            btn.classList.remove('running');
+            dock.classList.remove('running');
+            dock.classList.add('finished');
+            status.innerText = 'TIME UP!';
+
+            setTimeout(function() {
+              dock.classList.remove('finished');
+              timerLeft = timerTotal;
+              updateDisplay();
+              status.innerText = 'Ready';
+            }, 3500);
+          }
+        }, 1000);
+      }
+    }
+
+    // Direct initialization
+    try {
+      checkWeeklyReset();
+      renderSchedule();
+    } catch (e) {
+      console.error('Init error:', e);
+    }
+  </script>
+</body>
+</html>
