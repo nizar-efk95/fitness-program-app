@@ -84,29 +84,25 @@
       padding: 14px;
     }
 
-    /* Day Navigation */
+    /* Day Navigation - strictly 3 days */
     .day-selector {
       display: flex;
-      gap: 6px;
+      gap: 8px;
       margin-bottom: 14px;
-      overflow-x: auto;
-      padding-bottom: 4px;
     }
 
     .day-pill {
       flex: 1;
-      min-width: 60px;
-      padding: 10px 4px;
+      padding: 12px 6px;
       text-align: center;
       background: var(--bg-card);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--text-muted);
       cursor: pointer;
       transition: all 0.15s ease;
-      white-space: nowrap;
     }
 
     .day-pill.active {
@@ -164,7 +160,7 @@
 
     .exercise-item.done {
       border-color: var(--accent-green);
-      background: rgba(16, 185, 129, 0.06);
+      background: rgba(16, 185, 129, 0.08);
     }
 
     .ex-top {
@@ -295,7 +291,6 @@
       to { background: #047857; }
     }
 
-    /* Progress track bar */
     .timer-progress-track {
       width: 100%;
       height: 4px;
@@ -384,7 +379,7 @@
   <header>
     <div class="header-title-block">
       <div class="app-title">⚡ ATHLETIC LIFTS TRACKER</div>
-      <div id="week-display" class="week-indicator">Week Loaded</div>
+      <div id="week-display" class="week-indicator">Week Active</div>
     </div>
     <button class="btn-header" onclick="manualReset()">Reset Week</button>
   </header>
@@ -393,10 +388,7 @@
     <div class="day-selector">
       <div class="day-pill active" id="tab-Mon" onclick="selectDay('Mon')">Mon (Home)</div>
       <div class="day-pill" id="tab-Tue" onclick="selectDay('Tue')">Tue (Gym)</div>
-      <div class="day-pill" id="tab-Wed" onclick="selectDay('Wed')">Wed (Mobility)</div>
       <div class="day-pill" id="tab-Thu" onclick="selectDay('Thu')">Thu (Gym)</div>
-      <div class="day-pill" id="tab-Fri" onclick="selectDay('Fri')">Fri (Mobility)</div>
-      <div class="day-pill" id="tab-Weekend" onclick="selectDay('Weekend')">Weekend</div>
     </div>
 
     <div id="session-container"></div>
@@ -423,7 +415,40 @@
   </div>
 
   <script>
-    // --- AUTOMATIC WEEKLY RESET LOGIC (ISO Week Calculation) ---
+    // --- SAFE STORAGE WRAPPER (Prevents crashes in Safari Private Mode or WebViews) ---
+    const memStore = {};
+    const safeStore = {
+      getItem: function(key) {
+        try {
+          return localStorage.getItem(key);
+        } catch (e) {
+          return memStore[key] || null;
+        }
+      },
+      setItem: function(key, val) {
+        try {
+          localStorage.setItem(key, val);
+        } catch (e) {
+          memStore[key] = val;
+        }
+      },
+      removeItem: function(key) {
+        try {
+          localStorage.removeItem(key);
+        } catch (e) {
+          delete memStore[key];
+        }
+      },
+      getAllKeys: function() {
+        try {
+          return Object.keys(localStorage);
+        } catch (e) {
+          return Object.keys(memStore);
+        }
+      }
+    };
+
+    // --- AUTOMATIC WEEKLY RESET LOGIC ---
     function getCurrentISOWeek() {
       const now = new Date();
       const target = new Date(now.valueOf());
@@ -439,174 +464,79 @@
     }
 
     function checkWeeklyReset() {
-      const currentWeek = getCurrentISOWeek();
-      const storedWeek = localStorage.getItem('app_saved_week');
-      document.getElementById('week-display').innerText = `Active: ${currentWeek}`;
+      try {
+        const currentWeek = getCurrentISOWeek();
+        const storedWeek = safeStore.getItem('app_saved_week');
+        const weekEl = document.getElementById('week-display');
+        if (weekEl) weekEl.innerText = `Active: ${currentWeek}`;
 
-      if (storedWeek !== currentWeek) {
-        // New week detected: wipe completion data
-        Object.keys(localStorage).forEach(k => {
-          if (k.startsWith('lift_done_')) {
-            localStorage.removeItem(k);
-          }
-        });
-        localStorage.setItem('app_saved_week', currentWeek);
+        if (storedWeek !== currentWeek) {
+          safeStore.getAllKeys().forEach(k => {
+            if (k.startsWith('lift_done_')) {
+              safeStore.removeItem(k);
+            }
+          });
+          safeStore.setItem('app_saved_week', currentWeek);
+        }
+      } catch (err) {
+        console.warn("Reset error:", err);
       }
     }
 
     function manualReset() {
       if (confirm("Clear all completed checkmarks for the current week?")) {
-        Object.keys(localStorage).forEach(k => {
+        safeStore.getAllKeys().forEach(k => {
           if (k.startsWith('lift_done_')) {
-            localStorage.removeItem(k);
+            safeStore.removeItem(k);
           }
         });
         renderSchedule();
       }
     }
 
-    // --- WORKOUT DATA SCHEMA ---
+    // --- WORKOUT DATA SCHEMA (STRICTLY MON, TUE, THU) ---
     const schedule = {
       Mon: {
         title: "Calisthenics Push & 4-Round Core Circuit",
-        duration: "20 min (Evening)",
-        desc: "Post-match active recovery at home: mechanical push-up drop sets + full 360° core armor.",
+        duration: "20 min (Evening Home)",
+        desc: "Post-match active recovery: 4 rounds of mechanical push-ups, full core rotation, and adductor armor.",
         exercises: [
-          { name: "1. Push-Up Mechanical Drop Sets", load: "Bodyweight", reps: "4 rounds x 10–12", rest: 45, cues: "Diamond -> Feet-Elevated -> Standard -> Hands-Elevated. Strict tempo, crisp lockout.", video: "https://www.youtube.com/watch?v=FU_5LPjtjus" },
-          { name: "2. Anti-Extension: Deadbugs", load: "Bodyweight", reps: "4 sets x 12 reps", rest: 30, cues: "Lumbar spine pressed flat into floor. Extend opposite arm & leg under control.", video: "https://www.youtube.com/watch?v=g_BYB0R-4Ws" },
-          { name: "3. Dynamic Core Rotation (4 Rounds)", load: "Bodyweight", reps: "10–15 reps/round", rest: 30, cues: "R1: Double Leg Raises (12) | R2: Toe Touches (15) | R3: Crunches (15) | R4: Knees-to-Chest (12).", video: "" },
-          { name: "4. Rotational Obliques (4 Rounds)", load: "Bodyweight", reps: "12 reps / side", rest: 30, cues: "R1 & R3: Russian Twists (12/side) | R2 & R4: Heel Touches (12/side). Pitch rotation & cutting stability.", video: "" },
-          { name: "5. Finisher: Copenhagen Plank", load: "Bodyweight", reps: "2 sets x 20–25s / side", rest: 30, cues: "Top leg elevated on bench/chair, pelvis locked. Essential adductor groin armor.", video: "https://www.youtube.com/watch?v=5cTh21BfXzI" }
-        ]
-      },
-      Tue: {
-        title: "DB Strength + Pull-ups + Sprint Intervals",
-        duration: "28 min (07:35–08:03 AM)",
-        desc: "Antagonist supersets in the gym capped strictly at 28 mins before commute. Fast transitions.",
-        exercises: [
-          { name: "A1. DB Flat / Incline Bench Press", load: "14–18 kg / DB", reps: "2–3 sets x 8–10", rest: 60, cues: "Elbows tucked 45°, explosive press, smooth 2s lowering. Pair with pull-ups.", video: "https://www.youtube.com/watch?v=n7CAWJoGuVE" },
-          { name: "A2. Pull-ups (Vertical Pull)", load: "Bodyweight", reps: "2 sets x 6–8", rest: 60, cues: "Full dead hang to chin over bar. Scapular retraction, balanced shoulder health.", video: "https://www.youtube.com/watch?v=VuX7uI9XLNU" },
-          { name: "B1. DB Romanian Deadlift (RDL)", load: "14–18 kg / DB", reps: "3 sets x 6–8", rest: 45, cues: "Hips back, soft knees, deep hamstring stretch below knees. Zero quad drive, snap glutes.", video: "https://www.youtube.com/watch?v=IJdUtnxAmNo" },
-          { name: "B2. Copenhagen Plank", load: "Bodyweight", reps: "2 sets x 20–30s / side", rest: 30, cues: "Adductor isometric stiffness. Keep hips in line with shoulders.", video: "https://www.youtube.com/watch?v=5cTh21BfXzI" },
-          { name: "C. Treadmill Sprint Intervals (5 Rounds)", load: "Deck 0% / 15–17 km/h", reps: "5 x (15s sprint / 75s walk)", rest: 75, cues: "2m warm-up walk -> 5 rounds: 15s max clean turnover, 75s recovery walk -> 1m cool-down. Step off at 08:03!", video: "" }
-        ]
-      },
-      Wed: {
-        title: "Desk Decompression & Mobility Flow",
-        duration: "12–15 min (Morning)",
-        desc: "Passive joint decompression at home to counter 9h daily desk sitting.",
-        exercises: [
-          { name: "1. Couch Stretch (Psoas & Quads)", load: "Bodyweight", reps: "2 sets x 45s / side", rest: 15, cues: "Rear knee against wall/couch. Squeeze glute, tall torso to open hip flexors.", video: "" },
-          { name: "2. 90/90 Hip Switches", load: "Bodyweight", reps: "2 sets x 10 reps", rest: 15, cues: "Slow controlled rotation from internal to external hip rotation.", video: "" },
-          { name: "3. Wall Ankle Dorsiflexion Rocks", load: "Bodyweight", reps: "2 sets x 15 / side", rest: 15, cues: "Knee toward wall keeping heel flat. Achilles tendon health for football.", video: "" },
-          { name: "4. Thoracic Extension on Foam/Mat", load: "Bodyweight", reps: "2 sets x 60s", rest: 15, cues: "Open up upper back posture, deep diaphragmatic breathing.", video: "" }
-        ]
-      },
-      Thu: {
-        title: "Posterior Resilience & Non-Impact Cardio",
-        duration: "28 min (07:35–08:03 AM)",
-        desc: "Hamstring injury prevention, rear delts, and steady fat oxidation (NO sprints).",
-        exercises: [
-          { name: "Warmup: Concept2 Rower", load: "Damper 4–5", reps: "5 min (Zone 2)", rest: 30, cues: "Smooth 22–24 spm cadence, 100–110W. Concentric blood flow, zero joint pounding.", video: "" },
-          { name: "A1. Nordic Hamstring Lowers / Slider Curls", load: "Bodyweight", reps: "3 sets x 4–6 slow reps", rest: 60, cues: "3s slow eccentric descent. The #1 hamstring strain prevention exercise in football.", video: "https://www.youtube.com/watch?v=IJdUtnxAmNo" },
-          { name: "A2. DB Rear Delt Flys", load: "4–6 kg / DB", reps: "2 sets x 12–15", rest: 45, cues: "Light dumbbells, chest forward, lead with elbows. Counteracts desk slouch.", video: "https://www.youtube.com/shorts/9WpNWAM782Y" },
-          { name: "B1. Single-Leg Glute Bridges", load: "Bodyweight", reps: "2 sets x 10–12 / leg", rest: 30, cues: "Drive through heel, 1s squeeze at top. Pure posterior chain activation.", video: "" },
-          { name: "B2. Pull-ups (Secondary Volume)", load: "Bodyweight", reps: "2 sets x sub-max", rest: 45, cues: "Crisp reps with 1-2 reps in reserve. Locks in vertical pull volume.", video: "https://www.youtube.com/watch?v=VuX7uI9XLNU" },
-          { name: "Cardio Finisher: Incline Treadmill Walk", load: "Incline 5% | 5.0 km/h", reps: "10 min continuous", rest: 0, cues: "Zone 2 aerobic fat oxidation. Zero impact shock on knees or Achilles.", video: "" }
-        ]
-      },
-      Fri: {
-        title: "Pre-Weekend Mobility & Match Prep",
-        duration: "10–12 min (Morning)",
-        desc: "Light joint prep and tissue hydration before Friday evening or Sunday match.",
-        exercises: [
-          { name: "1. Couch Stretch / Hip Opener", load: "Bodyweight", reps: "2 sets x 45s / side", rest: 15, cues: "Decompress anterior hips and pelvis.", video: "" },
-          { name: "2. Ankle & Calf Eccentric Rocks", load: "Bodyweight", reps: "2 sets x 12 / side", rest: 15, cues: "Prepare Achilles for match-play cutting and kicking.", video: "" },
-          { name: "3. Hydration & Protein Check", load: "3.0L Water + Sodium", reps: "Daily Goal", rest: 0, cues: "Pre-load electrolytes and lock in 160g protein floor.", video: "" }
-        ]
-      },
-      Weekend: {
-        title: "Weekend Match & Recovery Toggle",
-        duration: "Conditional Rule",
-        desc: "Mutual exclusivity: NEVER swim on Saturday if playing Sunday league match.",
-        exercises: [
-          { name: "Rule A: Sunday Match is ON", load: "Saturday = Full Rest", reps: "0 min", rest: 0, cues: "Saturday: 100% complete rest. Sunday Evening: 80–90 min competitive match-play.", video: "" },
-          { name: "Rule B: Sunday Match is OFF", load: "Saturday = 1,000m Swim", reps: "30–35 min (08:00 AM)", rest: 0, cues: "Saturday: 1km steady swim (aerobic engine & joint flush). Sunday: Full passive recovery.", video: "" }
-        ]
-      }
-    };
-
-    let activeDay = 'Mon';
-
-    function selectDay(dayKey) {
-      activeDay = dayKey;
-      document.querySelectorAll('.day-pill').forEach(el => el.classList.remove('active'));
-      const activeTab = document.getElementById('tab-' + dayKey);
-      if (activeTab) activeTab.classList.add('active');
-      renderSchedule();
-    }
-
-    function renderSchedule() {
-      const dayData = schedule[activeDay];
-      const container = document.getElementById('session-container');
-      let html = `
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title">${dayData.title}</div>
-            <span class="card-tag">${dayData.duration}</span>
-          </div>
-          <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 12px;">${dayData.desc}</p>
-      `;
-
-      dayData.exercises.forEach((ex, idx) => {
-        const eid = `lift_done_${activeDay}_${idx}`;
-        const isDone = localStorage.getItem(eid) === 'true';
-
-        html += `
-          <div class="exercise-item ${isDone ? 'done' : ''}">
-            <div class="ex-top">
-              <span class="ex-name">${ex.name}</span>
-              <span class="ex-reps">${ex.reps}</span>
-            </div>
-            <div class="ex-meta">
-              <span class="meta-tag">Load: <strong>${ex.load}</strong></span>
-              ${ex.rest > 0 ? `<span class="meta-tag">Rest: <strong>${ex.rest}s</strong></span>` : ''}
-            </div>
-            <div class="ex-cues">${ex.cues}</div>
-            <div class="ex-actions">
-              ${ex.video ? `<a href="${ex.video}" target="_blank" class="btn-video">▶ Form Demo</a>` : `<span></span>`}
-              <div style="display:flex; gap:6px;">
-                ${ex.rest > 0 ? `<button class="btn-trigger-rest" onclick="triggerPresetRest(${ex.rest})">⏱ Rest ${ex.rest}s</button>` : ''}
-                <button class="btn-check ${isDone ? 'active' : ''}" onclick="toggleCheck('${eid}')">
-                  ${isDone ? '✓ Done' : '○ Mark Done'}
-                </button>
-              </div>
-            </div>
-          </div>
-        `;
-      });
-
-      html += `</div>`;
-      container.innerHTML = html;
-    }
-
-    function toggleCheck(id) {
-      const state = localStorage.getItem(id) === 'true';
-      localStorage.setItem(id, (!state).toString());
-      renderSchedule();
-    }
-
-    // --- HIGH-VISIBILITY TIMER ENGINE ---
-    let timerTotal = 45;
-    let timerLeft = 45;
-    let timerRef = null;
-
-    function setTimerSec(sec) {
-      clearInterval(timerRef);
-      timerRef = null;
-      timerTotal = sec;
-      timerLeft = sec;
-      updateDisplay();
-
-      document.querySelectorAll('.btn-preset').forEach(b => b.classList.remove('active'));
-      const activeBtn = document.getElementById
+          { 
+            name: "1. Push-Up Mechanical Drop Sets", 
+            load: "Bodyweight", 
+            reps: "4 rounds x 10–12", 
+            rest: 45, 
+            cues: "Diamond -> Feet-Elevated -> Standard -> Hands-Elevated. 2s lowering tempo, crisp lockout.", 
+            video: "https://www.youtube.com/watch?v=FU_5LPjtjus" 
+          },
+          { 
+            name: "2. Anti-Extension: Deadbugs", 
+            load: "Bodyweight", 
+            reps: "4 sets x 12 reps", 
+            rest: 30, 
+            cues: "Lower back pressed flat to the floor. Alternate controlled arm/leg extensions.", 
+            video: "https://www.youtube.com/watch?v=g_BYB0R-4Ws" 
+          },
+          { 
+            name: "3. Dynamic Core Progression (4 Rounds)", 
+            load: "Bodyweight", 
+            reps: "10–15 reps/round", 
+            rest: 30, 
+            cues: "R1: Double Leg Raises (12) | R2: Toe Touches (15) | R3: Crunches (15) | R4: Knees-to-Chest (12).", 
+            video: "" 
+          },
+          { 
+            name: "4. Rotational Obliques (4 Rounds)", 
+            load: "Bodyweight", 
+            reps: "12 reps / side", 
+            rest: 30, 
+            cues: "R1 & R3: Russian Twists (12/side) | R2 & R4: Heel Touches (12/side). Pitch rotation & cutting stability.", 
+            video: "" 
+          },
+          { 
+            name: "5. Adductor Armor: Copenhagen Plank", 
+            load: "Bodyweight", 
+            reps: "2 sets x 20–25s / side", 
+            rest: 30, 
+            cues: "Top leg elevated on chair/bench. Pelvis locked in line. Groin strain armor.", 
+            video: "
