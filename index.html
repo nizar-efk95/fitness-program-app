@@ -84,7 +84,6 @@
       padding: 14px;
     }
 
-    /* Day Navigation - strictly 3 days */
     .day-selector {
       display: flex;
       gap: 8px;
@@ -112,7 +111,6 @@
       box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
     }
 
-    /* Session Card */
     .card {
       background: var(--bg-card);
       border: 1px solid var(--border-color);
@@ -148,7 +146,6 @@
       border: 1px solid var(--border-color);
     }
 
-    /* Exercise item */
     .exercise-item {
       background: var(--bg-card-sub);
       border: 1px solid var(--border-color);
@@ -260,7 +257,6 @@
       color: #fff;
     }
 
-    /* HIGH VISIBILITY DOCKED TIMER */
     .timer-dock {
       position: fixed;
       bottom: 0;
@@ -381,20 +377,19 @@
       <div class="app-title">⚡ ATHLETIC LIFTS TRACKER</div>
       <div id="week-display" class="week-indicator">Week Active</div>
     </div>
-    <button class="btn-header" onclick="manualReset()">Reset Week</button>
+    <button class="btn-header" id="btn-reset-week">Reset Week</button>
   </header>
 
   <div class="container">
     <div class="day-selector">
-      <div class="day-pill active" id="tab-Mon" onclick="selectDay('Mon')">Mon (Home)</div>
-      <div class="day-pill" id="tab-Tue" onclick="selectDay('Tue')">Tue (Gym)</div>
-      <div class="day-pill" id="tab-Thu" onclick="selectDay('Thu')">Thu (Gym)</div>
+      <div class="day-pill active" id="tab-Mon">Mon (Home)</div>
+      <div class="day-pill" id="tab-Tue">Tue (Gym)</div>
+      <div class="day-pill" id="tab-Thu">Thu (Gym)</div>
     </div>
 
     <div id="session-container"></div>
   </div>
 
-  <!-- HIGH-VISIBILITY DOCKED REST TIMER -->
   <div class="timer-dock" id="timer-dock">
     <div class="timer-progress-track">
       <div class="timer-progress-bar" id="timer-bar"></div>
@@ -405,49 +400,39 @@
         <span id="timer-status" class="timer-status">Ready</span>
       </div>
       <div class="timer-controls">
-        <button class="btn-preset" id="p-30" onclick="setTimerSec(30)">30s</button>
-        <button class="btn-preset active" id="p-45" onclick="setTimerSec(45)">45s</button>
-        <button class="btn-preset" id="p-60" onclick="setTimerSec(60)">60s</button>
-        <button class="btn-preset" id="p-75" onclick="setTimerSec(75)">75s</button>
-        <button id="btn-toggle-timer" class="btn-main-action" onclick="toggleTimer()">START</button>
+        <button class="btn-preset" data-sec="30" id="p-30">30s</button>
+        <button class="btn-preset active" data-sec="45" id="p-45">45s</button>
+        <button class="btn-preset" data-sec="60" id="p-60">60s</button>
+        <button class="btn-preset" data-sec="75" id="p-75">75s</button>
+        <button id="btn-toggle-timer" class="btn-main-action">START</button>
       </div>
     </div>
   </div>
 
   <script>
-    // --- SAFE IN-MEMORY / LOCALSTORAGE CACHE ---
-    var memoryStore = {};
-    function getStoredItem(key) {
+    var memStore = {};
+    function getItem(k) {
       try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          var val = window.localStorage.getItem(key);
+        if (window.localStorage) {
+          var val = window.localStorage.getItem(k);
           if (val !== null) return val;
         }
       } catch (e) {}
-      return memoryStore[key] || null;
+      return memStore[k] || null;
     }
 
-    function setStoredItem(key, val) {
+    function setItem(k, v) {
       try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem(key, val);
+        if (window.localStorage) {
+          window.localStorage.setItem(k, v);
         }
       } catch (e) {}
-      memoryStore[key] = val;
-    }
-
-    function removeStoredItem(key) {
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.removeItem(key);
-        }
-      } catch (e) {}
-      delete memoryStore[key];
+      memStore[k] = v;
     }
 
     function clearDoneKeys() {
       try {
-        if (typeof window !== 'undefined' && window.localStorage) {
+        if (window.localStorage) {
           Object.keys(window.localStorage).forEach(function(k) {
             if (k.indexOf('lift_done_') === 0) {
               window.localStorage.removeItem(k);
@@ -455,14 +440,13 @@
           });
         }
       } catch (e) {}
-      Object.keys(memoryStore).forEach(function(k) {
+      Object.keys(memStore).forEach(function(k) {
         if (k.indexOf('lift_done_') === 0) {
-          delete memoryStore[k];
+          delete memStore[k];
         }
       });
     }
 
-    // --- ISO WEEK CALCULATION ---
     function getCurrentISOWeek() {
       var now = new Date();
       var target = new Date(now.valueOf());
@@ -480,28 +464,17 @@
     function checkWeeklyReset() {
       try {
         var currentWeek = getCurrentISOWeek();
-        var storedWeek = getStoredItem('app_saved_week');
+        var storedWeek = getItem('app_saved_week');
         var weekEl = document.getElementById('week-display');
-        if (weekEl) {
-          weekEl.innerText = 'Active: ' + currentWeek;
-        }
+        if (weekEl) weekEl.innerText = 'Active: ' + currentWeek;
+
         if (storedWeek !== currentWeek) {
           clearDoneKeys();
-          setStoredItem('app_saved_week', currentWeek);
+          setItem('app_saved_week', currentWeek);
         }
-      } catch (err) {
-        console.error('Reset error:', err);
-      }
+      } catch (err) {}
     }
 
-    function manualReset() {
-      if (confirm("Clear all completed checkmarks for the current week?")) {
-        clearDoneKeys();
-        renderSchedule();
-      }
-    }
-
-    // --- WORKOUT DATA SCHEMA ---
     var schedule = {
       Mon: {
         title: "Calisthenics Push & 4-Round Core Circuit",
@@ -545,67 +518,67 @@
             load: "Bodyweight",
             reps: "2 sets x 20–25s / side",
             rest: 30,
-            cues: "Top leg elevated on chair/bench. Pelvis locked in line. Groin strain armor.",
+            cues: "Top leg elevated on chair/bench. Pelvis locked in line. Spaced Mon + Thu.",
             video: "https://www.youtube.com/watch?v=5cTh21BfXzI"
           }
         ]
       },
       Tue: {
-        title: "DB Strength + Pull-ups + Sprint Intervals",
-        duration: "28 min (07:35–08:03 AM Gym)",
-        desc: "Morning gym session: Antagonist supersets capped strictly at 28 mins to catch your commute.",
+        title: "Full Upper Balance + RDL + Sprints",
+        duration: "27 min (07:35–08:03 AM Gym)",
+        desc: "Restored horizontal row and overhead press inside your strict morning gym window.",
         exercises: [
           {
             name: "A1. DB Flat / Incline Bench Press",
             load: "14–18 kg / DB",
-            reps: "2–3 sets x 8–10",
-            rest: 60,
-            cues: "Elbows tucked 45°, explosive press, smooth 2s descent. Superset with pull-ups.",
+            reps: "2 sets x 8–10",
+            rest: 0,
+            cues: "Elbows tucked 45°, explosive press, smooth 2s descent. Go straight into DB row.",
             video: "https://www.youtube.com/watch?v=n7CAWJoGuVE"
           },
           {
-            name: "A2. Pull-ups (Vertical Pull)",
-            load: "Bodyweight",
-            reps: "2 sets x 6–8",
-            rest: 60,
-            cues: "Full dead hang to chin over bar. Scapular retraction, balanced posture.",
-            video: "https://www.youtube.com/watch?v=VuX7uI9XLNU"
+            name: "A2. Single-Arm DB Row",
+            load: "14–18 kg / DB",
+            reps: "2 sets x 8–10 / arm",
+            rest: 45,
+            cues: "Chest supported or braced flat back; pull elbow toward hip. Restores horizontal pull.",
+            video: "https://www.youtube.com/watch?v=PgpQ4-jHiq4"
           },
           {
             name: "B1. DB Romanian Deadlift (RDL)",
             load: "14–18 kg / DB",
-            reps: "3 sets x 6–8",
-            rest: 45,
-            cues: "Hips back, soft knees, deep hamstring stretch below knees. Zero quad loading, snap glutes.",
+            reps: "2–3 sets x 6–8",
+            rest: 0,
+            cues: "Hips back, soft knees, deep hamstring stretch below knees. Zero quad drive, snap glutes.",
             video: "https://www.youtube.com/watch?v=IJdUtnxAmNo"
           },
           {
-            name: "B2. Copenhagen Plank",
-            load: "Bodyweight",
-            reps: "2 sets x 20–30s / side",
-            rest: 30,
-            cues: "Top leg on bench; maintain rigid straight line from ankle to neck.",
-            video: "https://www.youtube.com/watch?v=5cTh21BfXzI"
+            name: "B2. Seated / Standing DB Overhead Press",
+            load: "10–12 kg / DB",
+            reps: "2 sets x 6–8",
+            rest: 60,
+            cues: "Neutral grip (palms in), braced core, no lower-back arching.",
+            video: "https://www.youtube.com/watch?v=sElIkjcfyNY"
           },
           {
             name: "C. Treadmill Sprint Intervals (5 Rounds)",
             load: "Deck 0% | 15–17 km/h",
             reps: "5 x (15s sprint / 75s walk)",
             rest: 75,
-            cues: "2m warm-up walk -> 5 rounds: 15s max clean turnover, 75s walk recovery -> 1m cool-down. Done at 08:03!",
+            cues: "2m warm-up walk -> 5 rounds: 15s max clean turnover, 75s walk recovery -> 1m cool-down.",
             video: ""
           }
         ]
       },
       Thu: {
-        title: "Posterior Resilience & Non-Impact Cardio",
+        title: "Posterior Armor, Knee Stability & Pull-ups",
         duration: "28 min (07:35–08:03 AM Gym)",
-        desc: "Hamstring eccentrics, rear delts, and steady fat oxidation (NO sprints).",
+        desc: "Nordics, low-volume squat/lunge, vertical pull, Copenhagen planks (Mon/Thu split), and incline walk.",
         exercises: [
           {
             name: "Warmup: Concept2 Rower",
             load: "Damper 4–5",
-            reps: "5 min (Zone 2)",
+            reps: "4–5 min (Zone 2)",
             rest: 30,
             cues: "Steady 22–24 spm cadence, 100–110W. Concentric blood flow, zero joint pounding.",
             video: ""
@@ -614,8 +587,8 @@
             name: "A1. Nordic Hamstring Lowers / Slider Curls",
             load: "Bodyweight",
             reps: "3 sets x 4–6 slow reps",
-            rest: 60,
-            cues: "3s slow eccentric descent. The single most important hamstring tear prevention drill.",
+            rest: 0,
+            cues: "3s slow eccentric descent. Primary hamstring tear prevention drill.",
             video: "https://www.youtube.com/watch?v=IJdUtnxAmNo"
           },
           {
@@ -623,29 +596,37 @@
             load: "4–6 kg / DB",
             reps: "2 sets x 12–15",
             rest: 45,
-            cues: "Light dumbbells, chest forward, lead with elbows. Directly counters desk posture slouch.",
+            cues: "Light dumbbells, chest forward, lead with elbows. Counters desk posture slouch.",
             video: "https://www.youtube.com/shorts/9WpNWAM782Y"
           },
           {
-            name: "B1. Single-Leg Glute Bridges",
-            load: "Bodyweight",
-            reps: "2 sets x 10–12 / leg",
-            rest: 30,
-            cues: "Drive through heel, 1s isometric squeeze at peak extension.",
-            video: ""
+            name: "B1. Paused Goblet Squat (or Reverse Lunge)",
+            load: "14–18 kg (1 DB)",
+            reps: "2 sets x 4–5 (1s pause)",
+            rest: 0,
+            cues: "Explosive drive up, crisp reps only—zero burn/pump. Alternative: Light Reverse Lunge 2 x 5/leg.",
+            video: "https://www.youtube.com/watch?v=BwgftZE4w0U"
           },
           {
-            name: "B2. Pull-ups (Secondary Volume)",
+            name: "B2. Pull-ups (Vertical Pull)",
             load: "Bodyweight",
             reps: "2 sets x sub-max",
             rest: 45,
-            cues: "Crisp reps with 1-2 in reserve. Locks in weekly vertical pulling floor.",
+            cues: "Full dead hang to chin over bar; leave 1–2 reps in reserve.",
             video: "https://www.youtube.com/watch?v=VuX7uI9XLNU"
+          },
+          {
+            name: "C. Copenhagen Plank",
+            load: "Bodyweight",
+            reps: "2 sets x 20–30s / side",
+            rest: 30,
+            cues: "Top leg on bench; hips stacked. Cleanly spaced from Monday session.",
+            video: "https://www.youtube.com/watch?v=5cTh21BfXzI"
           },
           {
             name: "Cardio Finisher: Incline Treadmill Walk",
             load: "Incline 5% | 5.0 km/h",
-            reps: "10 min continuous",
+            reps: "8 min continuous",
             rest: 0,
             cues: "Zone 2 aerobic fat oxidation. Zero impact shock on knees or Achilles.",
             video: ""
@@ -662,8 +643,8 @@
       for (var i = 0; i < pills.length; i++) {
         pills[i].classList.remove('active');
       }
-      var activeTab = document.getElementById('tab-' + dayKey);
-      if (activeTab) activeTab.classList.add('active');
+      var targetPill = document.getElementById('tab-' + dayKey);
+      if (targetPill) targetPill.classList.add('active');
       renderSchedule();
     }
 
@@ -683,7 +664,7 @@
       for (var i = 0; i < dayData.exercises.length; i++) {
         var ex = dayData.exercises[i];
         var eid = 'lift_done_' + activeDay + '_' + i;
-        var isDone = getStoredItem(eid) === 'true';
+        var isDone = getItem(eid) === 'true';
 
         out.push('  <div class="exercise-item ' + (isDone ? 'done' : '') + '">');
         out.push('    <div class="ex-top">');
@@ -705,9 +686,9 @@
         }
         out.push('      <div style="display:flex; gap:6px;">');
         if (ex.rest > 0) {
-          out.push('        <button class="btn-trigger-rest" onclick="triggerPresetRest(' + ex.rest + ')">⏱ Rest ' + ex.rest + 's</button>');
+          out.push('        <button class="btn-trigger-rest" data-rest="' + ex.rest + '">⏱ Rest ' + ex.rest + 's</button>');
         }
-        out.push('        <button class="btn-check ' + (isDone ? 'active' : '') + '" onclick="toggleCheck(\'' + eid + '\')">');
+        out.push('        <button class="btn-check ' + (isDone ? 'active' : '') + '" data-eid="' + eid + '">');
         out.push(           isDone ? '✓ Done' : '○ Mark Done');
         out.push('        </button>');
         out.push('      </div>');
@@ -719,13 +700,45 @@
       container.innerHTML = out.join('');
     }
 
-    function toggleCheck(id) {
-      var state = getStoredItem(id) === 'true';
-      setStoredItem(id, (!state).toString());
-      renderSchedule();
-    }
+    document.getElementById('session-container').addEventListener('click', function(e) {
+      var checkBtn = e.target.closest('.btn-check');
+      if (checkBtn) {
+        var eid = checkBtn.getAttribute('data-eid');
+        if (eid) {
+          var state = getItem(eid) === 'true';
+          setItem(eid, (!state).toString());
+          renderSchedule();
+        }
+        return;
+      }
 
-    // --- HIGH-VISIBILITY TIMER ENGINE ---
+      var restBtn = e.target.closest('.btn-trigger-rest');
+      if (restBtn) {
+        var rest = parseInt(restBtn.getAttribute('data-rest'), 10);
+        if (!isNaN(rest)) {
+          setTimerSec(rest);
+          toggleTimer();
+        }
+      }
+    });
+
+    document.querySelector('.day-selector').addEventListener('click', function(e) {
+      var pill = e.target.closest('.day-pill');
+      if (pill && pill.id) {
+        var day = pill.id.replace('tab-', '');
+        if (schedule[day]) {
+          selectDay(day);
+        }
+      }
+    });
+
+    document.getElementById('btn-reset-week').addEventListener('click', function() {
+      if (confirm("Clear all completed checkmarks for the current week?")) {
+        clearDoneKeys();
+        renderSchedule();
+      }
+    });
+
     var timerTotal = 45;
     var timerLeft = 45;
     var timerRef = null;
@@ -751,11 +764,6 @@
       btn.innerText = 'START';
       btn.classList.remove('running');
       document.getElementById('timer-status').innerText = 'Ready';
-    }
-
-    function triggerPresetRest(sec) {
-      setTimerSec(sec);
-      toggleTimer();
     }
 
     function updateDisplay() {
@@ -833,13 +841,17 @@
       }
     }
 
-    // Direct initialization
-    try {
-      checkWeeklyReset();
-      renderSchedule();
-    } catch (e) {
-      console.error('Init error:', e);
-    }
+    document.querySelectorAll('.btn-preset').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var sec = parseInt(this.getAttribute('data-sec'), 10);
+        if (!isNaN(sec)) setTimerSec(sec);
+      });
+    });
+
+    document.getElementById('btn-toggle-timer').addEventListener('click', toggleTimer);
+
+    checkWeeklyReset();
+    renderSchedule();
   </script>
 </body>
 </html>
