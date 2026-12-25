@@ -86,18 +86,18 @@
 
     .day-selector {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       margin-bottom: 14px;
     }
 
     .day-pill {
       flex: 1;
-      padding: 12px 6px;
+      padding: 11px 4px;
       text-align: center;
       background: var(--bg-card);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--text-muted);
       cursor: pointer;
@@ -259,6 +259,156 @@
       color: #fff;
     }
 
+    /* COMPLETE DAY BUTTON */
+    .complete-day-wrap {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .btn-complete-day {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--accent-green);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-complete-day.completed {
+      background: var(--accent-green);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+    }
+
+    .complete-day-note {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* CALENDAR VIEW */
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .cal-month-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .cal-nav-btn {
+      background: var(--bg-card-sub);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .cal-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-card-sub);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .cal-stats strong {
+      color: var(--accent-green);
+      font-size: 13px;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .cal-cell {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: var(--bg-card-sub);
+      border: 1px solid transparent;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cal-cell.empty {
+      background: transparent;
+      cursor: default;
+    }
+
+    .cal-cell.today {
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .cal-cell.completed {
+      background: var(--accent-green);
+      color: #fff;
+      border-color: var(--accent-green);
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.4);
+    }
+
+    .cal-legend {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      margin-top: 14px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
     .timer-dock {
       position: fixed;
       bottom: 0;
@@ -387,6 +537,7 @@
       <div class="day-pill active" id="tab-Mon">Mon (Home)</div>
       <div class="day-pill" id="tab-Tue">Tue (Gym)</div>
       <div class="day-pill" id="tab-Thu">Thu (Gym)</div>
+      <div class="day-pill" id="tab-Cal">Calendar</div>
     </div>
 
     <div id="session-container"></div>
@@ -432,6 +583,15 @@
       memStore[k] = v;
     }
 
+    function removeItem(k) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.removeItem(k);
+        }
+      } catch (e) {}
+      delete memStore[k];
+    }
+
     function clearDoneKeys() {
       try {
         if (window.localStorage) {
@@ -447,6 +607,48 @@
           delete memStore[k];
         }
       });
+    }
+
+    function pad2(n) {
+      return n < 10 ? '0' + n : '' + n;
+    }
+
+    function formatDateKey(d) {
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    }
+
+    // Maps 'Mon' (0), 'Tue' (1), 'Thu' (3) to the actual date in the current ISO week
+    function getDateForWeekday(dayKey) {
+      var offsets = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+      var now = new Date();
+      var todayMonIdx = (now.getDay() + 6) % 7; // Monday = 0
+      var diff = offsets[dayKey] - todayMonIdx;
+      var target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+      return formatDateKey(target);
+    }
+
+    function getCompletedDates() {
+      var raw = getItem('workout_calendar_dates');
+      if (!raw) return {};
+      try {
+        return JSON.parse(raw) || {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCompletedDates(map) {
+      setItem('workout_calendar_dates', JSON.stringify(map));
+    }
+
+    function toggleDateCompleted(dateKey, label) {
+      var map = getCompletedDates();
+      if (map[dateKey]) {
+        delete map[dateKey];
+      } else {
+        map[dateKey] = label || 'Done';
+      }
+      saveCompletedDates(map);
     }
 
     function getCurrentISOWeek() {
@@ -671,21 +873,36 @@
       }
     };
 
-    var activeDay = 'Mon';
+    var activeTab = 'Mon';
+    var calYear = new Date().getFullYear();
+    var calMonth = new Date().getMonth();
 
-    function selectDay(dayKey) {
-      activeDay = dayKey;
+    var monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+
+    function selectTab(tabKey) {
+      activeTab = tabKey;
       var pills = document.querySelectorAll('.day-pill');
       for (var i = 0; i < pills.length; i++) {
         pills[i].classList.remove('active');
       }
-      var targetPill = document.getElementById('tab-' + dayKey);
+      var targetPill = document.getElementById('tab-' + tabKey);
       if (targetPill) targetPill.classList.add('active');
-      renderSchedule();
+      renderView();
+    }
+
+    function renderView() {
+      if (activeTab === 'Cal') {
+        renderCalendar();
+      } else {
+        renderSchedule();
+      }
     }
 
     function renderSchedule() {
-      var dayData = schedule[activeDay];
+      var dayData = schedule[activeTab];
       var container = document.getElementById('session-container');
       if (!dayData || !container) return;
 
@@ -699,7 +916,7 @@
 
       for (var i = 0; i < dayData.exercises.length; i++) {
         var ex = dayData.exercises[i];
-        var eid = 'lift_done_' + activeDay + '_' + i;
+        var eid = 'lift_done_' + activeTab + '_' + i;
         var isDone = getItem(eid) === 'true';
 
         out.push('  <div class="exercise-item ' + (isDone ? 'done' : '') + '">');
@@ -731,7 +948,75 @@
         out.push('  </div>');
       }
 
+      var targetDate = getDateForWeekday(activeTab);
+      var completedMap = getCompletedDates();
+      var dayCompleted = !!completedMap[targetDate];
+
+      out.push('  <div class="complete-day-wrap">');
+      out.push('    <button class="btn-complete-day ' + (dayCompleted ? 'completed' : '') + '" id="btn-complete-day" data-date="' + targetDate + '" data-day="' + activeTab + '">');
+      out.push(       dayCompleted ? ('✓ ' + activeTab + ' Completed (' + targetDate + ')') : ('Done — Mark ' + activeTab + ' on Calendar (' + targetDate + ')'));
+      out.push('    </button>');
+      out.push('    <div class="complete-day-note">' + (dayCompleted ? 'Green bubble saved on Calendar. Tap to undo.' : 'Adds a green bubble on ' + targetDate + ' in your Calendar tab.') + '</div>');
+      out.push('  </div>');
       out.push('</div>');
+
+      container.innerHTML = out.join('');
+    }
+
+    function renderCalendar() {
+      var container = document.getElementById('session-container');
+      if (!container) return;
+
+      var completedMap = getCompletedDates();
+      var todayKey = formatDateKey(new Date());
+
+      var firstDay = new Date(calYear, calMonth, 1);
+      var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      // Monday-first offset: Mon=0 ... Sun=6
+      var startOffset = (firstDay.getDay() + 6) % 7;
+
+      var monthPrefix = calYear + '-' + pad2(calMonth + 1) + '-';
+      var doneCount = 0;
+      Object.keys(completedMap).forEach(function(k) {
+        if (k.indexOf(monthPrefix) === 0) doneCount++;
+      });
+
+      var out = [];
+      out.push('<div class="card">');
+      out.push('  <div class="cal-header">');
+      out.push('    <button class="cal-nav-btn" id="cal-prev">‹</button>');
+      out.push('    <div class="cal-month-title">' + monthNames[calMonth] + ' ' + calYear + '</div>');
+      out.push('    <button class="cal-nav-btn" id="cal-next">›</button>');
+      out.push('  </div>');
+      out.push('  <div class="cal-stats">');
+      out.push('    <span>Completed this month</span>');
+      out.push('    <strong>' + doneCount + (doneCount === 1 ? ' session' : ' sessions') + '</strong>');
+      out.push('  </div>');
+      out.push('  <div class="cal-weekdays">');
+      out.push('    <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>');
+      out.push('  </div>');
+      out.push('  <div class="cal-grid">');
+
+      for (var e = 0; e < startOffset; e++) {
+        out.push('    <div class="cal-cell empty"></div>');
+      }
+
+      for (var day = 1; day <= daysInMonth; day++) {
+        var key = monthPrefix + pad2(day);
+        var cls = 'cal-cell';
+        if (key === todayKey) cls += ' today';
+        if (completedMap[key]) cls += ' completed';
+        out.push('    <div class="' + cls + '" data-cal-date="' + key + '">' + day + '</div>');
+      }
+
+      out.push('  </div>');
+      out.push('  <div class="cal-legend">');
+      out.push('    <div class="legend-item"><span class="legend-dot" style="background: var(--accent-green);"></span> Training Done</div>');
+      out.push('    <div class="legend-item"><span class="legend-dot" style="border: 1px solid var(--primary);"></span> Today</div>');
+      out.push('  </div>');
+      out.push('  <div class="complete-day-note" style="margin-top: 10px;">Tap any date to manually toggle a green bubble on/off.</div>');
+      out.push('</div>');
+
       container.innerHTML = out.join('');
     }
 
@@ -754,23 +1039,64 @@
           setTimerSec(rest);
           toggleTimer();
         }
+        return;
+      }
+
+      var completeDayBtn = e.target.closest('#btn-complete-day');
+      if (completeDayBtn) {
+        var dKey = completeDayBtn.getAttribute('data-date');
+        var dLabel = completeDayBtn.getAttribute('data-day');
+        if (dKey) {
+          toggleDateCompleted(dKey, dLabel);
+          renderSchedule();
+        }
+        return;
+      }
+
+      if (e.target.closest('#cal-prev')) {
+        calMonth--;
+        if (calMonth < 0) {
+          calMonth = 11;
+          calYear--;
+        }
+        renderCalendar();
+        return;
+      }
+
+      if (e.target.closest('#cal-next')) {
+        calMonth++;
+        if (calMonth > 11) {
+          calMonth = 0;
+          calYear++;
+        }
+        renderCalendar();
+        return;
+      }
+
+      var calCell = e.target.closest('.cal-cell');
+      if (calCell && !calCell.classList.contains('empty')) {
+        var cellDate = calCell.getAttribute('data-cal-date');
+        if (cellDate) {
+          toggleDateCompleted(cellDate, 'Manual');
+          renderCalendar();
+        }
       }
     });
 
     document.querySelector('.day-selector').addEventListener('click', function(e) {
       var pill = e.target.closest('.day-pill');
       if (pill && pill.id) {
-        var day = pill.id.replace('tab-', '');
-        if (schedule[day]) {
-          selectDay(day);
+        var tab = pill.id.replace('tab-', '');
+        if (tab === 'Cal' || schedule[tab]) {
+          selectTab(tab);
         }
       }
     });
 
     document.getElementById('btn-reset-week').addEventListener('click', function() {
-      if (confirm("Clear all completed checkmarks for the current week?")) {
+      if (confirm("Clear all exercise checkmarks for the current week? (Your Calendar history stays saved.)")) {
         clearDoneKeys();
-        renderSchedule();
+        renderView();
       }
     });
 
@@ -886,7 +1212,7 @@
     document.getElementById('btn-toggle-timer').addEventListener('click', toggleTimer);
 
     checkWeeklyReset();
-    renderSchedule();
+    renderView();
   </script>
 </body>
 </html>
