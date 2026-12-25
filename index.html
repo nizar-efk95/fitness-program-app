@@ -467,7 +467,7 @@
     }
 
     .timer-digits {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
       color: #fff;
@@ -476,7 +476,7 @@
     }
 
     .timer-status {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       color: var(--text-muted);
@@ -484,7 +484,7 @@
 
     .timer-controls {
       display: flex;
-      gap: 5px;
+      gap: 4px;
       align-items: center;
     }
 
@@ -492,7 +492,7 @@
       background: var(--bg-card-sub);
       border: 1px solid var(--border-color);
       color: #cbd5e1;
-      padding: 7px 8px;
+      padding: 6px 7px;
       font-size: 11px;
       font-weight: 700;
       border-radius: 8px;
@@ -509,12 +509,12 @@
       background: var(--primary);
       border: none;
       color: #fff;
-      padding: 8px 14px;
-      font-size: 12px;
+      padding: 8px 12px;
+      font-size: 11.5px;
       font-weight: 800;
       border-radius: 8px;
       cursor: pointer;
-      min-width: 62px;
+      min-width: 58px;
     }
 
     .btn-main-action.running {
@@ -553,6 +553,7 @@
         <span id="timer-status" class="timer-status">Ready</span>
       </div>
       <div class="timer-controls">
+        <button class="btn-preset" data-sec="15" id="p-15">15s</button>
         <button class="btn-preset" data-sec="30" id="p-30">30s</button>
         <button class="btn-preset active" data-sec="45" id="p-45">45s</button>
         <button class="btn-preset" data-sec="60" id="p-60">60s</button>
@@ -617,11 +618,10 @@
       return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
     }
 
-    // Maps 'Mon' (0), 'Tue' (1), 'Thu' (3) to the actual date in the current ISO week
     function getDateForWeekday(dayKey) {
       var offsets = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
       var now = new Date();
-      var todayMonIdx = (now.getDay() + 6) % 7; // Monday = 0
+      var todayMonIdx = (now.getDay() + 6) % 7;
       var diff = offsets[dayKey] - todayMonIdx;
       var target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
       return formatDateKey(target);
@@ -757,8 +757,8 @@
             load: "14–18 kg / DB",
             reps: "3 sets x 8–10",
             tempo: "2s down / 1s up",
-            rest: 0,
-            restLabel: "SS -> straight to A2",
+            rest: 15,
+            restLabel: "15s (SS -> A2)",
             cues: "Elbows tucked 45°, explosive press, smooth 2s descent.",
             video: "https://www.youtube.com/watch?v=n7CAWJoGuVE"
           },
@@ -777,8 +777,8 @@
             load: "14–18 kg / DB",
             reps: "3 sets x 6–8",
             tempo: "3s down / 1s up",
-            rest: 0,
-            restLabel: "SS -> straight to B2",
+            rest: 15,
+            restLabel: "15s (SS -> B2)",
             cues: "Hips back, soft knees, deep hamstring stretch below knees. Zero quad drive, snap glutes.",
             video: "https://www.youtube.com/watch?v=IJdUtnxAmNo"
           },
@@ -824,8 +824,8 @@
             load: "Bodyweight (floor towel)",
             reps: "3 sets x 6–8 slow reps",
             tempo: "3–4s slow slide out",
-            rest: 0,
-            restLabel: "SS -> straight to A2",
+            rest: 15,
+            restLabel: "15s (SS -> A2)",
             cues: "Bridge hips up, heels on towel/sliders, lower slowly for 3–4s. Backup: Hamstring Walkouts or Stability Ball Curls.",
             video: "https://www.youtube.com/watch?v=IJdUtnxAmNo"
           },
@@ -844,8 +844,8 @@
             load: "14–18 kg (1 DB)",
             reps: "2 sets x 4–5",
             tempo: "2s down / 1s pause / fast up",
-            rest: 0,
-            restLabel: "SS -> straight to B2",
+            rest: 15,
+            restLabel: "15s (SS -> B2)",
             cues: "Explosive drive up, crisp reps only—zero burn/pump.",
             video: "https://www.youtube.com/watch?v=BwgftZE4w0U"
           },
@@ -864,8 +864,8 @@
             load: "5% incl. | 5.0 km/h",
             reps: "10 min continuous",
             tempo: "10 min Zone 2",
-            rest: 0,
-            restLabel: "Done!",
+            rest: 60,
+            restLabel: "60s cool-down",
             cues: "Steady aerobic fat oxidation. Zero impact shock on knees or Achilles.",
             video: ""
           }
@@ -937,9 +937,7 @@
           out.push('      <span></span>');
         }
         out.push('      <div style="display:flex; gap:6px;">');
-        if (ex.rest > 0) {
-          out.push('        <button class="btn-trigger-rest" data-rest="' + ex.rest + '">⏱ Rest ' + ex.rest + 's</button>');
-        }
+        out.push('        <button class="btn-trigger-rest" data-rest="' + ex.rest + '">⏱ Rest ' + ex.rest + 's</button>');
         out.push('        <button class="btn-check ' + (isDone ? 'active' : '') + '" data-eid="' + eid + '">');
         out.push(           isDone ? '✓ Done' : '○ Mark Done');
         out.push('        </button>');
@@ -972,7 +970,6 @@
 
       var firstDay = new Date(calYear, calMonth, 1);
       var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-      // Monday-first offset: Mon=0 ... Sun=6
       var startOffset = (firstDay.getDay() + 6) % 7;
 
       var monthPrefix = calYear + '-' + pad2(calMonth + 1) + '-';
